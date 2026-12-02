@@ -36,7 +36,9 @@ export class EvidenceLog {
 export function redactUrl(url: string): string {
   const u = new URL(url);
   for (const k of [...u.searchParams.keys()]) {
-    if (/key|token|secret/i.test(k)) u.searchParams.set(k, "REDACTED");
+    // Credential-shaped names only ("x_cg_pro_api_key", "apiKey", "access_token"...), not e.g. "restrictIntermediateTokens".
+    if (/(^|[_-])(api[_-]?key|apikey|key|access[_-]?token|token|secret|password)$/i.test(k) || /^(x[_-]cg[_-]\w+)$/i.test(k))
+      u.searchParams.set(k, "REDACTED");
   }
   return u.toString();
 }
