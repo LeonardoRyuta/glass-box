@@ -8,7 +8,8 @@ export class EvidenceLog {
   readonly items: Evidence[] = [];
 
   add(e: Omit<Evidence, "id" | "bodySha256">): Evidence {
-    const item: Evidence = { ...e, id: `e${this.items.length + 1}`, bodySha256: sha256Hex(e.body) };
+    // Redact before hashing so the published URL is exactly what the Merkle root commits to.
+    const item: Evidence = { ...e, url: redactUrl(e.url), id: `e${this.items.length + 1}`, bodySha256: sha256Hex(e.body) };
     this.items.push(item);
     return item;
   }

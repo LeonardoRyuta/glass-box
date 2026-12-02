@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { sha256Hex } from "@glass-box/shared";
 import type { FactSheet, TokenFacts } from "./facts.js";
-import type { Claim } from "./grounding.js";
+import type { Claim } from "@glass-box/shared";
 
 /**
  * The brain proposes one action per tick. It is deliberately the least trusted part:
@@ -95,7 +95,7 @@ Decide: hold, buy one candidate, or sell one holding.`;
 
 export class ClaudeBrain {
   private client: Anthropic;
-  constructor(private model = "claude-opus-5-5", apiKey?: string) {
+  constructor(readonly model = "claude-opus-5-5", apiKey?: string) {
     this.client = new Anthropic(apiKey ? { apiKey } : {});
   }
 

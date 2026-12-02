@@ -106,3 +106,21 @@ export const DEFAULT_POLICY_NUMBERS = {
   requireRenounced: true,
   maxReceiptAgeSecs: 120,
 };
+
+/** Builds a Policy from human units (USD, %, score 0-100). */
+export function defaultPolicy(baseMint: string, overrides: Partial<typeof DEFAULT_POLICY_NUMBERS> = {}, allowedMints: string[] = []): Policy {
+  const n = { ...DEFAULT_POLICY_NUMBERS, ...overrides };
+  return {
+    baseMint,
+    maxTradeUsdMicros: BigInt(Math.round(n.maxTradeUsd * 1e6)),
+    dailyLimitUsdMicros: BigInt(Math.round(n.dailyLimitUsd * 1e6)),
+    maxDeviationBps: n.maxDeviationBps,
+    maxSlippageBps: n.maxSlippageBps,
+    minGtScoreX100: Math.round(n.minGtScore * 100),
+    maxTop10Bps: Math.round(n.maxTop10Pct * 100),
+    minLiquidityUsd: BigInt(Math.round(n.minLiquidityUsd)),
+    requireRenounced: n.requireRenounced,
+    maxReceiptAgeSecs: n.maxReceiptAgeSecs,
+    allowedMints,
+  };
+}

@@ -1,0 +1,1089 @@
+{
+  "address": "61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8",
+  "metadata": {
+    "name": "glass_box",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Glass Box: onchain policy vault and evidence receipts for an AI trading agent"
+  },
+  "instructions": [
+    {
+      "name": "create_vault",
+      "discriminator": [
+        29,
+        237,
+        247,
+        208,
+        193,
+        82,
+        54,
+        135
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "arg",
+                "path": "vault_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "vault_id",
+          "type": "u64"
+        },
+        {
+          "name": "policy",
+          "type": {
+            "defined": {
+              "name": "Policy"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fund_paper",
+      "docs": [
+        "Credits paper balance to the vault (the demo vault trades paper USDC)."
+      ],
+      "discriminator": [
+        223,
+        208,
+        122,
+        79,
+        221,
+        8,
+        184,
+        180
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "mint",
+          "type": "pubkey"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "register_agent_attested",
+      "docs": [
+        "Admits the key named in an attested-signer record written by a TEE verifier program",
+        "(Solana Confidential Compute). The owner pins the verifier program and the measurement."
+      ],
+      "discriminator": [
+        205,
+        87,
+        202,
+        213,
+        212,
+        164,
+        2,
+        238
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "agent",
+          "signer": true
+        },
+        {
+          "name": "attested_signer"
+        }
+      ],
+      "args": [
+        {
+          "name": "verifier",
+          "type": "pubkey"
+        },
+        {
+          "name": "measurement",
+          "type": {
+            "array": [
+              "u8",
+              48
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "register_agent_dev",
+      "docs": [
+        "Admits a development key. Receipts are still policy-checked, but carry no TEE claim."
+      ],
+      "discriminator": [
+        220,
+        103,
+        152,
+        33,
+        56,
+        164,
+        111,
+        141
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "agent",
+          "docs": [
+            "The agent signs too, proving it holds the key being admitted."
+          ],
+          "signer": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "register_agent_quote",
+      "docs": [
+        "The owner vouches for an enclave key and publishes the hash of its TEE quote.",
+        "Anyone can fetch the quote, check its hash, verify it with Intel's collateral and",
+        "confirm the key is bound into report_data."
+      ],
+      "discriminator": [
+        147,
+        161,
+        113,
+        210,
+        150,
+        213,
+        56,
+        183
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "agent",
+          "docs": [
+            "The agent signs too, proving it holds the key being admitted."
+          ],
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "tee_type",
+          "type": "u8"
+        },
+        {
+          "name": "measurement",
+          "type": {
+            "array": [
+              "u8",
+              48
+            ]
+          }
+        },
+        {
+          "name": "quote_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "expires_at",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "set_paused",
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "set_policy",
+      "discriminator": [
+        40,
+        133,
+        12,
+        157,
+        235,
+        202,
+        2,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "policy",
+          "type": {
+            "defined": {
+              "name": "Policy"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "submit_receipt",
+      "docs": [
+        "The agent submits one signed decision. Never fails on a policy violation: the",
+        "decision is recorded as Blocked with the reason, so refusals are public too."
+      ],
+      "discriminator": [
+        172,
+        84,
+        119,
+        35,
+        195,
+        154,
+        214,
+        176
+      ],
+      "accounts": [
+        {
+          "name": "agent",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "receipt",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "arg",
+                "path": "nonce"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "payload",
+          "type": "bytes"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Receipt",
+      "discriminator": [
+        39,
+        154,
+        73,
+        106,
+        80,
+        102,
+        145,
+        153
+      ]
+    },
+    {
+      "name": "Vault",
+      "discriminator": [
+        211,
+        8,
+        232,
+        43,
+        2,
+        152,
+        117,
+        119
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "AgentRegistered",
+      "discriminator": [
+        191,
+        78,
+        217,
+        54,
+        232,
+        100,
+        189,
+        85
+      ]
+    },
+    {
+      "name": "PaperFunded",
+      "discriminator": [
+        41,
+        249,
+        153,
+        2,
+        210,
+        73,
+        201,
+        237
+      ]
+    },
+    {
+      "name": "PauseChanged",
+      "discriminator": [
+        238,
+        188,
+        213,
+        78,
+        134,
+        209,
+        178,
+        218
+      ]
+    },
+    {
+      "name": "PolicyUpdated",
+      "discriminator": [
+        225,
+        112,
+        112,
+        67,
+        95,
+        236,
+        245,
+        161
+      ]
+    },
+    {
+      "name": "ReceiptRecorded",
+      "discriminator": [
+        254,
+        226,
+        37,
+        71,
+        33,
+        0,
+        78,
+        15
+      ]
+    },
+    {
+      "name": "VaultCreated",
+      "discriminator": [
+        117,
+        25,
+        120,
+        254,
+        75,
+        236,
+        78,
+        115
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadPayload",
+      "msg": "Receipt payload is malformed"
+    },
+    {
+      "code": 6001,
+      "name": "WrongVault",
+      "msg": "Receipt is for a different vault"
+    },
+    {
+      "code": 6002,
+      "name": "WrongAgent",
+      "msg": "Receipt is not signed by the vault's registered agent"
+    },
+    {
+      "code": 6003,
+      "name": "BadNonce",
+      "msg": "Receipt nonce must be exactly one more than the last accepted nonce"
+    },
+    {
+      "code": 6004,
+      "name": "StaleReceipt",
+      "msg": "Receipt timestamp is too far from the cluster clock"
+    },
+    {
+      "code": 6005,
+      "name": "AttestationExpired",
+      "msg": "Agent attestation has expired; re-register the enclave key"
+    },
+    {
+      "code": 6006,
+      "name": "BadPolicy",
+      "msg": "Policy values are out of range"
+    },
+    {
+      "code": 6007,
+      "name": "BadAttestation",
+      "msg": "Attested signer account is not valid for this agent"
+    },
+    {
+      "code": 6008,
+      "name": "TooManyMints",
+      "msg": "Too many allowed mints"
+    }
+  ],
+  "types": [
+    {
+      "name": "AgentRegistered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "agent",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": "u8"
+          },
+          {
+            "name": "measurement",
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Attestation",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "AttestationMode"
+              }
+            }
+          },
+          {
+            "name": "tee_type",
+            "docs": [
+              "5 = Intel TDX (matches Solana Confidential Compute enclave_type), 0 = none."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "measurement",
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          },
+          {
+            "name": "quote_hash",
+            "docs": [
+              "sha256 of the raw TEE quote published by the agent."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "verifier",
+            "docs": [
+              "Program that wrote the attested-signer account (VerifierAttested only)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "expires_at",
+            "docs": [
+              "0 = never expires."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AttestationMode",
+      "docs": [
+        "How the agent key was admitted."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Dev"
+          },
+          {
+            "name": "OwnerRegistered"
+          },
+          {
+            "name": "VerifierAttested"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Holding",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PaperFunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PauseChanged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Policy",
+      "docs": [
+        "Vault policy. Mirrors `Policy` in packages/shared/src/policy.ts."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "base_mint",
+            "docs": [
+              "The \"cash\" mint (USDC). Buys spend it, sells return to it."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "max_trade_usd_micros",
+            "type": "u64"
+          },
+          {
+            "name": "daily_limit_usd_micros",
+            "type": "u64"
+          },
+          {
+            "name": "max_deviation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_slippage_bps",
+            "type": "u16"
+          },
+          {
+            "name": "min_gt_score_x100",
+            "type": "u16"
+          },
+          {
+            "name": "max_top10_bps",
+            "type": "u16"
+          },
+          {
+            "name": "min_liquidity_usd",
+            "type": "u64"
+          },
+          {
+            "name": "require_renounced",
+            "type": "bool"
+          },
+          {
+            "name": "max_receipt_age_secs",
+            "type": "u32"
+          },
+          {
+            "name": "allowed_count",
+            "type": "u8"
+          },
+          {
+            "name": "allowed_mints",
+            "type": {
+              "array": [
+                "pubkey",
+                8
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PolicyUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Receipt",
+      "docs": [
+        "One accepted decision receipt. Seeds: [\"receipt\", vault, nonce_le]."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "agent",
+            "type": "pubkey"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "ReceiptStatus"
+              }
+            }
+          },
+          {
+            "name": "block_reason",
+            "docs": [
+              "`BlockReason` as u8 (0 = none)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "input_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "output_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount_in",
+            "type": "u64"
+          },
+          {
+            "name": "quote_out",
+            "type": "u64"
+          },
+          {
+            "name": "cg_expected_out",
+            "type": "u64"
+          },
+          {
+            "name": "notional_usd_micros",
+            "type": "u64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "attestation_mode",
+            "type": {
+              "defined": {
+                "name": "AttestationMode"
+              }
+            }
+          },
+          {
+            "name": "payload_hash",
+            "docs": [
+              "sha256 of the exact 295-byte signed payload."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "evidence_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rationale_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "model_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReceiptRecorded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "receipt",
+            "type": "pubkey"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "block_reason",
+            "type": "u8"
+          },
+          {
+            "name": "evidence_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReceiptStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Hold"
+          },
+          {
+            "name": "Executed"
+          },
+          {
+            "name": "Blocked"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Vault",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault_id",
+            "type": "u64"
+          },
+          {
+            "name": "agent",
+            "type": "pubkey"
+          },
+          {
+            "name": "attestation",
+            "type": {
+              "defined": {
+                "name": "Attestation"
+              }
+            }
+          },
+          {
+            "name": "policy",
+            "type": {
+              "defined": {
+                "name": "Policy"
+              }
+            }
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "nonce",
+            "docs": [
+              "Nonce of the last accepted receipt. The next receipt must carry nonce + 1."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "day_start",
+            "type": "i64"
+          },
+          {
+            "name": "spent_today_usd_micros",
+            "type": "u64"
+          },
+          {
+            "name": "executed",
+            "type": "u64"
+          },
+          {
+            "name": "blocked",
+            "type": "u64"
+          },
+          {
+            "name": "holds",
+            "type": "u64"
+          },
+          {
+            "name": "holdings",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Holding"
+                  }
+                },
+                8
+              ]
+            }
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VaultCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault_id",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ]
+}
