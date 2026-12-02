@@ -1,0 +1,26 @@
+{
+  "name": "@glass-box/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env --import tsx src/index.ts",
+    "tick": "node --env-file-if-exists=../.env --import tsx src/index.ts --once",
+    "build": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.11.0",
+    "@glass-box/shared": "workspace:*",
+    "@solana/kit": "8.4.0",
+    "@x402/core": "2.31.0",
+    "@x402/fetch": "2.31.0",
+    "@x402/svm": "2.31.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

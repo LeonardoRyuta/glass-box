@@ -1,0 +1,70 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm -r build
+      - run: pnpm -r test
+
+  program:
+    runs-on: ubuntu-24.04
+    env:
+      AGAVE_VERSION: "4.4.2"
+      ANCHOR_VERSION: "1.2.2"
+      ANCHOR_SHA256: "e2c35a973bcfe476f3a89b120e99820f917229faf33d3e71f6625bd94199e741"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/solana
+            ~/.local/share/solana
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: sbf-${{ runner.os }}-agave${{ env.AGAVE_VERSION }}-anchor${{ env.ANCHOR_VERSION }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install Agave
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v${AGAVE_VERSION}/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Install Anchor (sha256-pinned release binary)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL -o "$HOME/.local/bin/anchor" "https://github.com/solana-foundation/anchor/releases/download/v${ANCHOR_VERSION}/anchor-${ANCHOR_VERSION}-x86_64-unknown-linux-gnu"
+          echo "${ANCHOR_SHA256}  $HOME/.local/bin/anchor" | sha256sum -c -
+          chmod +x "$HOME/.local/bin/anchor"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: solana --version && cargo-build-sbf --version && anchor --version
+      - name: Unit tests (policy + golden layout fixtures)
+        run: cargo test -p glass_box --lib
+      - name: Fixtures unchanged (TS decoders match the program)
+        run: git diff --exit-code packages/shared/test/fixtures
+      - name: Build program (no keypair needed; declare_id is in source)
+        run: anchor build --ignore-keys
+      - name: Program id in the binary
+        run: grep -q 61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8 programs/glass_box/src/lib.rs
+      - run: sha256sum target/deploy/glass_box.so | tee target/deploy/glass_box.so.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: glass_box-program
+          path: |
+            target/deploy/glass_box.so
+            target/deploy/glass_box.so.sha256
+            target/idl/*.json
+            target/types/*.ts
+          if-no-files-found: error

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+.anchor/
+test-ledger/
+.env
+.env.*
+!.env.example
+keys/
+*.keypair.json
+agent/data/
+.DS_Store
+*.log
+.claude/settings.local.json

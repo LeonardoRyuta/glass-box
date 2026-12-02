@@ -1,0 +1,13 @@
+{
+  "name": "glass-box",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "agent": "pnpm --filter @glass-box/agent start",
+    "web": "pnpm --filter @glass-box/web dev"
+  },
+  "engines": { "node": ">=20" },
+  "packageManager": "pnpm@10.21.0"
+}
