@@ -72,7 +72,9 @@ export async function gatherToken(cg: CoinGecko, sheet: FactSheet, mint: string)
   const tok = await cg.onchain(`/networks/${net}/tokens/${mint}`);
   const info = await cg.onchain(`/networks/${net}/tokens/${mint}/info`);
 
-  const sym: string = tok.json?.data?.attributes?.symbol ?? info.json?.data?.attributes?.symbol ?? mint.slice(0, 4);
+  const rawSym: string = tok.json?.data?.attributes?.symbol ?? info.json?.data?.attributes?.symbol ?? mint.slice(0, 4);
+  // Normalise ("$WIF" -> "WIF", "Bonk" -> "BONK") so the model, the agent and verifiers agree on keys.
+  const sym = rawSym.replace(/^\$/, "").toUpperCase();
   const m = esc(mint);
   const P = `/data/attributes`;
   sheet.add(price.ev, price.json, `${P}/token_prices/${m}`, `${sym}.price_usd`, `${sym} price (USD)`, "usd");

@@ -16,7 +16,8 @@ const BAD = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 
 const tokens: Record<string, { sym: string; price: string; ch: string; gt: number; top10: string }> = {
   [JUP]: { sym: "JUP", price: "0.25", ch: "5.2", gt: 89.6, top10: "40.5" },
-  [BAD]: { sym: "RUG", price: "0.0001", ch: "12.0", gt: 31.2, top10: "88.0" },
+  // GeckoTerminal symbols come in odd shapes ("$WIF", "Bonk"); the agent normalises them.
+  [BAD]: { sym: "$Rug", price: "0.0001", ch: "12.0", gt: 31.2, top10: "88.0" },
 };
 
 /** Minimal CoinGecko / GeckoTerminal responses, shaped like the real ones. */
