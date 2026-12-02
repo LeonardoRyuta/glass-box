@@ -1,0 +1,15 @@
+{
+  "label": "Live CoinGecko data, offline vault simulator",
+  "vault": "qyiALCpSi1U95esfKBGKNYwYmhWMCYrafqEbwfPAnFn",
+  "network": "local",
+  "nonces": [
+    "7",
+    "6",
+    "5",
+    "4",
+    "3",
+    "2",
+    "1"
+  ],
+  "exportedAt": "2026-12-02T23:53:12.988Z"
+}
