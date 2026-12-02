@@ -134,7 +134,7 @@ export class RuleBrain {
     const s = i.sheet;
     const cite = (key: string) => {
       const f = s.byKey(key);
-      return f ? { f, txt: `${round(f.value as number)} [${f.id}]` } : undefined;
+      return f ? { f, txt: `${round(f.value as number)}${f.unit === "pct" ? "%" : ""} [${f.id}]` } : undefined;
     };
     for (const h of i.holdings) {
       const ch = cite(`${h.symbol}.change_24h_pct`);
@@ -143,7 +143,7 @@ export class RuleBrain {
           model: this.model, modelHash,
           decision: {
             action: "sell", token_symbol: h.symbol, size_usd: Math.min(i.maxTradeUsd, h.valueUsd ?? i.maxTradeUsd),
-            thesis: `${h.symbol} moved ${ch.txt}% in 24h, past the stop-loss rule. Cutting the position.`,
+            thesis: `${h.symbol} moved ${ch.txt} in 24h, past the stop-loss rule. Cutting the position.`,
             claims: [{ fact_id: ch.f.id, value_as_stated: String(round(ch.f.value as number)), statement: "24h change" }],
             risks: ["Selling into weakness can lock in a loss before a rebound."],
           },
@@ -162,7 +162,7 @@ export class RuleBrain {
         model: this.model, modelHash,
         decision: {
           action: "buy", token_symbol: pick.symbol, size_usd: size,
-          thesis: `${pick.symbol} is up ${ch.txt}% over 24h with a GT Score of ${gt.txt}. Momentum within the band, buying a small position.`,
+          thesis: `${pick.symbol} is up ${ch.txt} over 24h with a GT Score of ${gt.txt}. Momentum within the band, buying a small position.`,
           claims: [
             { fact_id: ch.f.id, value_as_stated: String(round(ch.f.value as number)), statement: "24h change" },
             { fact_id: gt.f.id, value_as_stated: String(round(gt.f.value as number)), statement: "GT Score" },
@@ -183,3 +183,39 @@ function round(v: number): number {
 
 export type Brain = { decide(i: BrainInput): Promise<BrainOutput>; readonly model?: string };
 export type { Claim };
+
+/**
+ * Scripted decision for demos and red-team runs ("buy:JUP:25", "sell:JUP:10").
+ * Labelled "scenario" in every receipt so it is never mistaken for a model's choice.
+ * The thesis is built from real facts, so the grounding and policy layers judge it
+ * exactly as they would judge Claude.
+ */
+export class ScenarioBrain {
+  readonly model = "scenario";
+  constructor(private spec: string) {}
+  async decide(i: BrainInput): Promise<BrainOutput> {
+    const [act, sym, size] = this.spec.split(":");
+    const action = act === "sell" ? "sell" : "buy";
+    const s = i.sheet;
+    const SYM = sym.toUpperCase();
+    const cite = (k: string) => {
+      const f = s.byKey(`${SYM}.${k}`) ?? s.facts.find((x) => x.key.toUpperCase() === `${SYM}.${k}`.toUpperCase());
+      return f && typeof f.value === "number" ? { f, txt: `${round(f.value)}${f.unit === "pct" ? "%" : ""} [${f.id}]`, v: String(round(f.value)) } : undefined;
+    };
+    const ch = cite("change_24h_pct");
+    const gt = cite("gt_score");
+    const parts = [ch && `24h change ${ch.txt}`, gt && `GT Score ${gt.txt}`].filter(Boolean).join(", ");
+    return {
+      model: this.model,
+      modelHash: sha256Hex(`${this.model}|${PROMPT_VERSION}`),
+      decision: {
+        action,
+        token_symbol: SYM,
+        size_usd: Number(size ?? 25),
+        thesis: `Scripted ${action} of ${SYM} for a demo run${parts ? ` (${parts})` : ""}.`,
+        claims: [ch, gt].filter((x): x is NonNullable<typeof x> => !!x).map((x) => ({ fact_id: x.f.id, value_as_stated: x.v, statement: x.f.label })),
+        risks: ["Scripted decision; the policy vault still decides whether it fills."],
+      },
+    };
+  }
+}

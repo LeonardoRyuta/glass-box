@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import bs58 from "bs58";
 import { MINTS, defaultPolicy, hexToBytes, sha256Hex } from "@glass-box/shared";
 import { loadIdentity } from "./signer.js";
-import { ClaudeBrain, RuleBrain, type Brain } from "./brain.js";
+import { ClaudeBrain, RuleBrain, ScenarioBrain, type Brain } from "./brain.js";
 import { ChainVault, LocalVault, type VaultBackend } from "./vault.js";
 import { GlassBoxChain } from "./chain.js";
 import { createX402Payer } from "./x402.js";
@@ -17,6 +17,7 @@ const { values: a } = parseArgs({
     interval: { type: "string", default: "300" },
     local: { type: "boolean", default: false },
     "rule-brain": { type: "boolean", default: false },
+    scenario: { type: "string" },
     inject: { type: "string" },
     redteam: { type: "string" },
     serve: { type: "boolean", default: false },
@@ -58,7 +59,9 @@ async function main() {
   }
 
   let brain: Brain;
-  if (!a["rule-brain"] && (env.ANTHROPIC_API_KEY || env.GLASS_BOX_BRAIN === "claude")) {
+  if (a.scenario) {
+    brain = new ScenarioBrain(a.scenario);
+  } else if (!a["rule-brain"] && (env.ANTHROPIC_API_KEY || env.GLASS_BOX_BRAIN === "claude")) {
     brain = new ClaudeBrain(env.CLAUDE_MODEL ?? "claude-opus-5-5");
   } else {
     brain = new RuleBrain();

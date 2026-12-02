@@ -62,6 +62,8 @@ export interface Bundle {
   evidence: Evidence[];
   x402PaidAtomic: string;
   createdAt: string;
+  /** Vault policy at decision time (display only; the program enforces its own copy). */
+  policy?: Record<string, unknown>;
 }
 
 const pow10 = (d: number) => 10 ** d;
@@ -250,6 +252,7 @@ export async function runTick(o: TickOptions): Promise<Bundle> {
     evidence: log.items,
     x402PaidAtomic: log.paidAtomic().toString(),
     createdAt: new Date().toISOString(),
+    policy: JSON.parse(json(view.policy)),
   };
   const dir = join(o.dataDir, "bundles", view.address);
   mkdirSync(dir, { recursive: true });
