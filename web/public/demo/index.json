@@ -1,8 +1,9 @@
 {
-  "label": "Solana devnet, Claude and scripted scenarios, CoinGecko data (Pro and x402)",
+  "label": "Solana devnet: Claude on CoinGecko data, with decisions signed inside an Intel TDX enclave",
   "vault": "3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22",
   "network": "devnet",
   "nonces": [
+    "14",
     "13",
     "12",
     "11",
@@ -17,5 +18,5 @@
     "2",
     "1"
   ],
-  "exportedAt": "2026-12-03T22:03:14.155Z"
+  "exportedAt": "2026-12-03T22:45:13.788Z"
 }

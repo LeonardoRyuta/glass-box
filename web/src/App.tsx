@@ -14,6 +14,8 @@ import {
   type Evidence,
   type Fact,
   type ReceiptPayload,
+  type TeeAttestation,
+  checkTeeAttestation,
 } from "@glass-box/shared";
 import { apiSource, checkOnchain, explorer, fetchVault, RPC, short, staticSource, type Bundle, type ChainCheck, type Source } from "./data";
 
@@ -40,6 +42,7 @@ export default function App() {
   const [opened, setOpened] = useState<Row>();
   const [error, setError] = useState<string>();
   const [loaded, setLoaded] = useState(false);
+  const [atts, setAtts] = useState<Record<string, TeeAttestation>>({});
 
   useEffect(() => {
     const api = new URLSearchParams(location.search).get("api");
@@ -47,6 +50,7 @@ export default function App() {
       .then(async (s) => {
         if (!s) return;
         setSource(s);
+        s.attestations().then(setAtts).catch(() => {});
         const list = await s.list();
         setNonces(list);
         const fromHash = location.hash.replace(/^#/, "");
@@ -94,13 +98,13 @@ export default function App() {
         <section aria-labelledby="h-ledger">
           <h2 id="h-ledger" className="section-title">Decisions</h2>
           {list.length > 0 ? (
-            <Ledger rows={list} selected={opened ? undefined : selected} onSelect={select} />
+            <Ledger rows={list} selected={opened ? undefined : selected} onSelect={select} atts={atts} />
           ) : (
             <p className="muted">{error ?? (loaded ? <>Nothing has been published here yet. Run the agent with <code>--serve</code> and open this page with <code>?api=http://localhost:8787/api</code>, or open a bundle file.</> : "Loading…")}</p>
           )}
         </section>
 
-        {current && <Decision key={`${current.b.vault}-${current.n}-${opened ? "file" : ""}`} row={current} network={source?.network ?? current.b.network} rpc={source?.rpc} fromFile={!!opened} />}
+        {current && <Decision key={`${current.b.vault}-${current.n}-${opened ? "file" : ""}`} row={current} network={source?.network ?? current.b.network} rpc={source?.rpc} fromFile={!!opened} att={atts[current.p.agent]} />}
 
         <HowItWorks />
       </main>
@@ -157,7 +161,7 @@ function OpenFile({ onRow }: { onRow: (r: Row) => void }) {
 
 /* --------------------------------------------------------------- ledger */
 
-function Ledger({ rows, selected, onSelect }: { rows: Row[]; selected?: string; onSelect: (n: string) => void }) {
+function Ledger({ rows, selected, onSelect, atts }: { rows: Row[]; selected?: string; onSelect: (n: string) => void; atts: Record<string, TeeAttestation> }) {
   return (
     <table className="ledger">
       <thead>
@@ -178,6 +182,7 @@ function Ledger({ rows, selected, onSelect }: { rows: Row[]; selected?: string; 
               <td className="c-time">{when(r.b.createdAt)}</td>
               <td>
                 <a href={`#${r.n}`} onClick={(e) => { e.preventDefault(); onSelect(r.n); }} aria-current={active ? "true" : undefined}>{describe(r)}</a>
+                {atts[r.p.agent] && <span className="tee-tag" title="Signed by a key generated inside an Intel TDX enclave">Signed in TEE</span>}
               </td>
               <td><Outcome s={r.b.status} /></td>
               <td className="c-why">{shortWhy(r)}</td>
@@ -289,7 +294,7 @@ function verdict(row: Row, ls: Limit[]): string {
   return `${BLOCK_REASON_TEXT[b.blockReason as BlockReason]}.`;
 }
 
-function Decision({ row, network, rpc, fromFile }: { row: Row; network: string; rpc?: string; fromFile: boolean }) {
+function Decision({ row, network, rpc, fromFile, att }: { row: Row; network: string; rpc?: string; fromFile: boolean; att?: TeeAttestation }) {
   const { b, p, r } = row;
   const report = useMemo(() => verifyBundle(b), [b]);
   const facts: Fact[] = r.facts ?? [];
@@ -375,14 +380,24 @@ function Decision({ row, network, rpc, fromFile }: { row: Row; network: string; 
             </table>
           )}
           <p className="small muted">The vault program on Solana applies these limits itself. When a trade breaks one, it writes the refusal to the record instead of failing, so blocked decisions can't quietly disappear.</p>
+          <h4>Who signed it</h4>
+          {att ? (
+            <p className="signer">
+              A key generated inside an <strong>Intel TDX enclave</strong> on Phala Cloud. The key can't be copied out, and Intel's signed quote ties it to the exact code that was running.
+              {att.verifier?.reportUrl && <> <a href={att.verifier.reportUrl} target="_blank" rel="noreferrer">Intel quote verification</a></>}
+            </p>
+          ) : (
+            <p className="signer muted">A developer key held on the operator's machine. Its decisions are checked the same way, but nothing proves which program used the key.</p>
+          )}
           <dl className="record">
-            <div><dt>Signed by agent</dt><dd><code title={p.agent}>{short(p.agent, 6)}</code></dd></div>
+            <div><dt>Agent key</dt><dd><code title={p.agent}>{short(p.agent, 6)}</code></dd></div>
+            {att?.app?.composeHash && <div><dt>App measurement</dt><dd><code title={att.app.composeHash}>{short(String(att.app.composeHash), 6)}</code></dd></div>}
             <div><dt>Written to</dt><dd>{b.ref.startsWith("local:") ? "Offline vault simulator" : <a href={explorer("tx", b.ref, network)} target="_blank" rel="noreferrer">Solana transaction</a>}</dd></div>
           </dl>
         </div>
       </div>
 
-      <Verify b={b} report={report} network={network} rpc={rpc} />
+      <Verify b={b} report={report} network={network} rpc={rpc} att={att} signer={p.agent} />
       <Sources facts={facts} notes={notes} evidence={b.evidence} root={b.evidenceRoot} />
     </article>
   );
@@ -407,7 +422,7 @@ function Cited({ text, notes }: { text: string; notes: string[] }) {
 
 /* --------------------------------------------------------------- verify */
 
-function Verify({ b, report, network, rpc }: { b: Bundle; report: ReturnType<typeof verifyBundle>; network: string; rpc?: string }) {
+function Verify({ b, report, network, rpc, att, signer }: { b: Bundle; report: ReturnType<typeof verifyBundle>; network: string; rpc?: string; att?: TeeAttestation; signer: string }) {
   const [shown, setShown] = useState(-1);
   const [running, setRunning] = useState(false);
   const [chain, setChain] = useState<ChainCheck | "n/a" | "error">();
@@ -428,6 +443,20 @@ function Verify({ b, report, network, rpc }: { b: Bundle; report: ReturnType<typ
     setRunning(false);
   };
 
+  // TEE checks: recompute the quote's hash and confirm its report_data commits to the key that signed this decision.
+  const teeChecks: Check[] = useMemo(() => {
+    if (!att) return [];
+    try {
+      const c = checkTeeAttestation(att, signer);
+      return [
+        { id: "tee-key", label: "Intel's TDX quote commits to the key that signed this decision", ok: c.bindsKey && c.quoteHashOk, detail: `quote ${att.quoteHash.slice(0, 16)}…` },
+        { id: "tee-measure", label: "The quote records the measured app that ran", ok: c.measurementOk, detail: `RTMR3 ${att.measurement.slice(0, 16)}…` },
+      ];
+    } catch (e) {
+      return [{ id: "tee-key", label: "Intel's TDX quote commits to the key that signed this decision", ok: false, detail: (e as Error).message }];
+    }
+  }, [att, signer]);
+  const teeOk = teeChecks.every((c) => c.ok);
   const chainOk = chain === "n/a" || (typeof chain === "object" && chain.found && chain.ownerOk && chain.payloadHashOk && chain.rootOk && chain.statusOk);
   const done = !running && chain !== undefined;
   const chainChecks: Check[] = typeof chain === "object" ? [
@@ -435,6 +464,7 @@ function Verify({ b, report, network, rpc }: { b: Bundle; report: ReturnType<typ
     { id: "chain-payload", label: "The payload hash stored on Solana matches", ok: chain.payloadHashOk, detail: chain.slot ? `slot ${chain.slot}` : "" },
     { id: "chain-root", label: "The evidence root stored on Solana matches", ok: chain.rootOk, detail: "" },
     { id: "chain-status", label: "The program's verdict matches this page", ok: chain.statusOk, detail: b.status },
+    ...(att && chain.receipt ? [{ id: "chain-tee", label: "Solana recorded it as signed by an enclave-registered key", ok: chain.receipt.attestationMode === 1 || chain.receipt.attestationMode === 2, detail: `attestation mode ${chain.receipt.attestationMode}` }] : []),
   ] : chain === "error" ? [{ id: "chain", label: "Could not reach Solana to compare", ok: false, detail: "Try again in a moment" }] : [];
 
   return (
@@ -448,12 +478,13 @@ function Verify({ b, report, network, rpc }: { b: Bundle; report: ReturnType<typ
       {shown >= 0 && (
         <ul className="checks">
           {report.checks.slice(0, shown).map((c) => <CheckItem key={c.id} c={c} />)}
+          {shown === report.checks.length && teeChecks.map((c) => <CheckItem key={c.id} c={c} />)}
           {chainChecks.map((c) => <CheckItem key={c.id} c={c} />)}
         </ul>
       )}
       {done && (
-        <p className={`result ${report.ok && chainOk ? "good" : "bad"}`} role="status">
-          {resultText(report, chainOk)}
+        <p className={`result ${report.ok && chainOk && teeOk ? "good" : "bad"}`} role="status">
+          {resultText(report, chainOk && teeOk)}
         </p>
       )}
     </section>
@@ -514,7 +545,7 @@ function Sources({ facts, notes, evidence, root }: { facts: Fact[]; notes: strin
           const e = evById.get(f.evidenceId);
           return (
             <li key={id} id={`src-${id}`}>
-              {f.label}: <strong>{String(f.raw)}</strong>.{" "}
+              {f.label}: <strong title={String(f.raw)}>{rawShown(f.raw)}</strong>.{" "}
               <span className="muted">Read from <a href={`#ev-${f.evidenceId}`}>{e ? sourceName(e) : f.evidenceId}</a>, field <code>{f.pointer.replace(/^\/data\/attributes\//, "")}</code>.</span>
             </li>
           );
@@ -590,3 +621,11 @@ function usd(n: number, compact = false) {
 
 const pathOf = (u: string) => { try { return new URL(u).pathname.replace(/^\/api\/v[23]/, ""); } catch { return u; } };
 const pretty = (s: string) => { try { return JSON.stringify(JSON.parse(s), null, 2).slice(0, 20000); } catch { return s.slice(0, 20000); } };
+
+/** Raw values as recorded, but a 90-digit decimal string is shortened for reading; the exact value stays in the tooltip. */
+function rawShown(raw: unknown) {
+  const s = String(raw);
+  if (!/^-?\d+\.\d{9,}$/.test(s)) return s;
+  const [i, d] = s.split(".");
+  return `${i}.${d.slice(0, 8)}…`;
+}

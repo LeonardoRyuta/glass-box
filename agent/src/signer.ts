@@ -5,7 +5,8 @@ import {
   createKeyPairSignerFromPrivateKeyBytes,
   type KeyPairSigner,
 } from "@solana/kit";
-import { sha256Hex, hexToBytes } from "@glass-box/shared";
+import { sha256Hex, hexToBytes, parseTdxQuote, reportDataFor } from "@glass-box/shared";
+export { parseTdxQuote, reportDataFor };
 
 /**
  * Where the agent's signing key comes from.
@@ -30,25 +31,6 @@ export interface AgentIdentity {
   app?: { appId?: string; composeHash?: string; instanceId?: string };
 }
 
-/**
- * Fields of a TDX v4 quote: a 48-byte header, then the 584-byte TD report body.
- * Body offsets (Intel TDX DCAP): MRTD 136, RTMR0..3 at 328/376/424/472, REPORTDATA 520.
- */
-export function parseTdxQuote(quote: Uint8Array) {
-  const at = (off: number, len: number) => Buffer.from(quote.slice(48 + off, 48 + off + len)).toString("hex");
-  if (quote.length < 48 + 584) throw new Error(`TDX quote too short (${quote.length} bytes)`);
-  const version = quote[0] | (quote[1] << 8);
-  // v5 quotes insert a 6-byte body descriptor, which would shift every offset below.
-  if (version !== 4) throw new Error(`unsupported quote version ${version} (expected 4)`);
-  return { version, mrtd: at(136, 48), rtmr0: at(328, 48), rtmr1: at(376, 48), rtmr2: at(424, 48), rtmr3: at(472, 48), reportData: at(520, 64) };
-}
-
-/** report_data = sha256("glass-box/agent-key/v1:" + pubkey) right-padded to 64 bytes. */
-export function reportDataFor(pubkey: string): Uint8Array {
-  const out = new Uint8Array(64);
-  out.set(hexToBytes(sha256Hex(`glass-box/agent-key/v1:${pubkey}`)));
-  return out;
-}
 
 export async function loadDevIdentity(path: string): Promise<AgentIdentity> {
   if (!existsSync(path)) {

@@ -99,7 +99,7 @@ anchor build                    # needs the Solana toolchain (Linux/macOS; on Wi
   - the program applied the owner's policy;
   - the published evidence, facts and reasoning are exactly what was committed to;
   - every number in the reasoning appears in a CoinGecko response.
-- **What a TEE adds:** with `GLASS_BOX_TEE=dstack` the agent key is derived inside an Intel TDX VM on Phala Cloud and a quote binds it to the measured code. Without it, the key is an ordinary dev key and receipts say `dev`.
+- **What a TEE adds:** with `GLASS_BOX_TEE=dstack` the agent key is derived inside an Intel TDX VM on Phala Cloud and a quote binds it to the measured code. Without it, the key is an ordinary dev key and receipts say `dev`. The page labels each decision with which kind of key signed it.
 - **What it cannot prove without a TEE:** that the agent did not fetch other data and discard it, or that API responses were not forged before hashing. CoinGecko responses are not signed, so the evidence is attributable to the agent, not to CoinGecko.
 - The program trusts the agent's signed `cg_expected_out` and risk fields. They are checked against the published evidence by verifiers, not onchain.
 - Token profile text from GeckoTerminal is treated as untrusted and fenced as data in the prompt. A prompt-injection attempt in that text can, at worst, produce a decision that still has to pass grounding and the onchain policy.
@@ -107,15 +107,25 @@ anchor build                    # needs the Solana toolchain (Linux/macOS; on Wi
 ## Status
 
 - [x] Shared protocol, grounding check and verifier: tested (`pnpm test`)
-- [x] Program: built in CI (reproducible, sha256 `b8c6c89f…`), policy tests pass, IDL matches the TypeScript client
-- [x] Program deployed to Solana devnet: [`61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8`](https://explorer.solana.com/address/61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8?cluster=devnet)
-- [x] Devnet vault [`3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22`](https://explorer.solana.com/address/3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22?cluster=devnet) with 12 recorded decisions, each re-verified in the browser against the onchain receipt
-- [x] Claude (`claude-opus-5-5`) deciding live on CoinGecko Pro data, including prompt-injection tests it refused
+- [x] Program: built in CI, policy tests pass, IDL matches the TypeScript client. Deployed to Solana devnet at [`61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8`](https://explorer.solana.com/address/61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8?cluster=devnet) (current build sha256 `e75d6dce…`)
+- [x] Devnet vault [`3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22`](https://explorer.solana.com/address/3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22?cluster=devnet) with 14 recorded decisions, each re-verified in the browser against its onchain receipt
+- [x] Claude (`claude-opus-5-5`) deciding live, including prompt-injection tests it refused
+- [x] x402 on Solana mainnet: decision 13 bought its CoinGecko data with 6 settled USDC payments ($0.03), each linked to its transaction
+- [x] Agent in a Phala Cloud Intel TDX CVM: decision 14 was signed by a key generated inside the enclave. The TDX quote commits to that key and to the measured app (RTMR3, compose hash `fa5d106c…`); Intel's signature chain was checked by [Phala's DCAP verifier](https://proof.t16z.com/reports/c2a535b7bde303f95dc46dd76bef0a70c52b73cb27fed5a20762583b8b3289b8); the vault registered it with `register_agent_quote` (14-day expiry). The CVM ran for about 25 minutes and was then deleted.
 - [x] Web verifier deployed to GitHub Pages
-- [ ] x402 paid run on mainnet (needs a funded wallet)
-- [ ] Agent running in a Phala TDX CVM
 
-Decision 8 in the published record fails one check: its reasoning quotes "$500" without a source. At the time, the agent's grounding check missed numbers followed by a word. That bug is fixed and covered by tests, and the record is left exactly as it was signed.
+Notes on the record:
+
+- Decision 8 fails one check: its reasoning quotes "$500" without a source. At the time, the agent's grounding check missed numbers followed by a word. That bug is fixed and covered by tests, and the record is left exactly as it was signed.
+- Registering a new agent used to reset the vault's nonce, which collided with existing receipt accounts. The program now continues the receipt sequence (`Vault::receipts_recorded`); the fix was deployed as a program upgrade before decision 14.
+
+### Running the agent in a TEE
+
+1. CI builds the image (`.github/workflows/container.yml`) and prints its digest; pin it in `deploy/phala/docker-compose.yml`.
+2. `phala deploy -c deploy/phala/docker-compose.yml -t tdx.small -e secrets.env` (secrets: `ANTHROPIC_API_KEY`, `COINGECKO_API_KEY`). Use Phala CLI 1.2.8; 1.2.9 fails to start.
+3. The agent derives its key inside the CVM, publishes `/api/attestation` and a co-signed registration at `/api/registration`, and waits.
+4. The owner runs `pnpm register-tee --url <agent URL>`: it checks the quote binds the key, the RTMR3 and the transaction contents, then signs and sends.
+5. `pnpm export-demo <vault> --tee <agent URL>` publishes the decisions and the attestation for the verifier page.
 
 ## License
 

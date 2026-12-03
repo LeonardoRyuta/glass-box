@@ -202,3 +202,7 @@ code { font: 0.86em var(--mono); background: var(--tint); padding: 1px 5px; bord
   .reasoning { font-size: 19px; }
   .verify { padding: 22px 18px 24px; margin-inline: -8px; }
 }
+
+/* TEE provenance */
+.tee-tag { margin-left: 10px; padding: 1px 7px; border: 1px solid #c9d3e8; border-radius: 999px; font-size: 12px; font-weight: 500; color: #2c4a86; white-space: nowrap; vertical-align: 0.08em; }
+.signer { font-size: 15px; margin: 0 0 6px; }

@@ -8,6 +8,7 @@ import {
   hexToBytes,
   type ReceiptAccount,
   type VaultAccount,
+  type TeeAttestation,
 } from "@glass-box/shared";
 
 export interface Bundle {
@@ -38,6 +39,8 @@ export interface Source {
   rpc?: string;
   list(): Promise<string[]>; // nonces, newest first
   bundle(nonce: string): Promise<Bundle>;
+  /** Agent key -> Intel TDX attestation, for agents that ran in a TEE. */
+  attestations(): Promise<Record<string, TeeAttestation>>;
 }
 
 const BASE = import.meta.env.BASE_URL;
@@ -54,6 +57,10 @@ export async function staticSource(): Promise<Source | undefined> {
     rpc: idx.rpc,
     list: async () => idx.nonces,
     bundle: async (n) => (await fetch(`${BASE}demo/${idx.vault}/${n}.json`)).json(),
+    attestations: async () => {
+      const r = await fetch(`${BASE}demo/attestations.json`);
+      return r.ok ? r.json() : {};
+    },
   };
 }
 
@@ -67,6 +74,11 @@ export async function apiSource(api: string): Promise<Source> {
     network: "live",
     list: async () => ((await (await fetch(`${root}/bundles/${vault.address}`)).json()) as { nonce: string }[]).map((x) => x.nonce),
     bundle: async (n) => (await fetch(`${root}/bundles/${vault.address}/${n}`)).json(),
+    attestations: async () => {
+      const a = await (await fetch(`${root}/attestation`)).json();
+      if (a.kind !== "tdx" || !a.attestation) return {};
+      return { [a.agent]: { agent: a.agent, quoteHex: a.attestation.quoteHex, quoteHash: a.attestation.quoteHash, measurement: a.attestation.measurement, app: a.app } };
+    },
   };
 }
 
