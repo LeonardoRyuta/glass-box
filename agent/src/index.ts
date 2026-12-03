@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import bs58 from "bs58";
+import { address, createNoopSigner } from "@solana/kit";
 import { MINTS, defaultPolicy, hexToBytes, sha256Hex } from "@glass-box/shared";
 import { loadIdentity } from "./signer.js";
 import { ClaudeBrain, RuleBrain, ScenarioBrain, type Brain } from "./brain.js";
@@ -44,6 +45,7 @@ async function main() {
   console.log(`agent ${id.signer.address} (${id.kind})`);
 
   let vault: VaultBackend;
+  let chain: GlassBoxChain | undefined;
   let network: string;
   if (a.local || !env.VAULT) {
     network = "local";
@@ -55,7 +57,7 @@ async function main() {
     });
   } else {
     network = env.CLUSTER || "devnet";
-    const chain = new GlassBoxChain(env.RPC_URL || "https://api.devnet.solana.com", env.PROGRAM_ID || undefined);
+    chain = new GlassBoxChain(env.RPC_URL || "https://api.devnet.solana.com", env.PROGRAM_ID || undefined);
     vault = new ChainVault(chain, env.VAULT, id.signer);
   }
 
@@ -80,11 +82,42 @@ async function main() {
   const cgOpts = { apiKey: env.COINGECKO_API_KEY, x402, preferX402: !!x402 };
   console.log(`vault ${(await vault.view()).address} (${vault.kind}), brain ${brain.model ?? "claude"}, data: ${x402 ? "CoinGecko via x402" : cgOpts.apiKey ? "CoinGecko Pro API" : "CoinGecko/GeckoTerminal public API"}`);
 
-  if (a.serve) startServer(DATA, Number(a.port), vault);
+  if (a.serve) {
+    // Public: the key, and for a TEE identity the quote binding it to the measured code. No secrets.
+    // A TEE agent publishes a registration transaction it has already co-signed; the owner checks it and signs.
+    const registration =
+      chain && id.attestation && env.VAULT
+        ? async () => {
+            const v = await chain!.fetchVault(env.VAULT!);
+            if (!v) throw new Error("vault not found");
+            const days = Number(env.ATTESTATION_DAYS || "14");
+            const expiresAt = BigInt(Math.floor(Date.now() / 1000) + days * 86400);
+            const ix = chain!.registerAgentQuote(createNoopSigner(address(v.owner)), env.VAULT!, id.signer, {
+              teeType: id.attestation!.teeType,
+              measurement: hexToBytes(id.attestation!.measurement),
+              quoteHash: hexToBytes(id.attestation!.quoteHash),
+              expiresAt,
+            });
+            return { vault: env.VAULT, owner: v.owner, agent: id.signer.address, quoteHash: id.attestation!.quoteHash, measurement: id.attestation!.measurement, expiresAt: expiresAt.toString(), tx: await chain!.partiallySigned(v.owner, [ix]) };
+          }
+        : undefined;
+    startServer(DATA, Number(a.port), vault, { kind: id.kind, agent: id.signer.address, attestation: id.attestation, app: id.app }, registration);
+  }
+  if (id.attestation) {
+    console.log(`TDX quote ${id.attestation.quoteHash.slice(0, 16)}…, RTMR3 ${id.attestation.measurement.slice(0, 16)}…${id.app?.appId ? `, app ${id.app.appId}` : ""}`);
+  }
 
   const tick = async () => {
     console.log(`\n[${new Date().toISOString()}] tick`);
     try {
+      // On chain, a new key (e.g. one just generated in a TEE) can't submit until the owner registers it.
+      if (vault.kind === "chain") {
+        const v = await vault.view();
+        if (v.agent !== id.signer.address) {
+          console.log(`  waiting: the owner has not registered ${id.signer.address} on this vault yet`);
+          return;
+        }
+      }
       await runTick({
         vault, brain, agentAddress: id.signer.address, watchlist: WATCHLIST, mandate: MANDATE,
         cg: cgOpts, dataDir: DATA, network, inject: a.inject,

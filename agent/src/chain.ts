@@ -2,8 +2,10 @@ import {
   AccountRole,
   address,
   appendTransactionMessageInstruction,
+  createNoopSigner,
   createSolanaRpc,
   createTransactionMessage,
+  partiallySignTransactionMessageWithSigners,
   getAddressEncoder,
   getBase64EncodedWireTransaction,
   getProgramDerivedAddress,
@@ -14,6 +16,7 @@ import {
   signTransactionMessageWithSigners,
   type Address,
   type Instruction,
+  type Signature,
   type TransactionSigner,
 } from "@solana/kit";
 import {
@@ -96,12 +99,38 @@ export class GlassBoxChain {
     );
     for (const i of instructions) msg = appendTransactionMessageInstruction(i, msg);
     const tx = await signTransactionMessageWithSigners(msg);
-    const signature = getSignatureFromTransaction(tx as any);
-    await this.rpc
-      .sendTransaction(getBase64EncodedWireTransaction(tx as any), { encoding: "base64", preflightCommitment: "confirmed" })
-      .send();
+    return this.sendWire(getBase64EncodedWireTransaction(tx as any), getSignatureFromTransaction(tx as any));
+  }
+
+  /**
+   * Build a transaction the caller signs now and someone else (the fee payer) signs later.
+   * Used for TEE registration: the agent co-signs inside the enclave, the owner signs on their machine.
+   */
+  async partiallySigned(feePayer: string, instructions: Instruction[]): Promise<string> {
+    const { value: blockhash } = await this.rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+    let msg: any = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(createNoopSigner(address(feePayer)), m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+    );
+    for (const i of instructions) msg = appendTransactionMessageInstruction(i, msg);
+    const tx = await partiallySignTransactionMessageWithSigners(msg);
+    return getBase64EncodedWireTransaction(tx as any);
+  }
+
+  /** Send a fully signed wire transaction and wait for confirmation. */
+  async sendWire(base64: string, signature: string): Promise<string> {
+    try {
+      await this.rpc.sendTransaction(base64 as any, { encoding: "base64", preflightCommitment: "confirmed" }).send();
+    } catch (e: any) {
+      // "Simulation failed" alone says nothing: add the runtime's reason and the program's own logs.
+      const why: string | undefined = e?.cause?.message;
+      const logs: string[] = e?.context?.logs ?? e?.cause?.context?.logs ?? [];
+      if (!why && !logs.length) throw e;
+      throw new Error(`${e.message}${why ? `: ${why}` : ""}${logs.length ? `\n    ${logs.slice(-8).join("\n    ")}` : ""}`, { cause: e });
+    }
     for (let i = 0; i < 60; i++) {
-      const { value } = await this.rpc.getSignatureStatuses([signature]).send();
+      const { value } = await this.rpc.getSignatureStatuses([signature as Signature]).send();
       const st = value[0];
       if (st?.err) throw new Error(`transaction ${signature} failed: ${JSON.stringify(st.err, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`);
       if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") return signature;

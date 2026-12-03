@@ -9,11 +9,13 @@
     "build": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "export-demo": "node --import tsx scripts/export-demo.ts",
-    "setup-vault": "node --env-file-if-exists=../.env --import tsx scripts/setup-vault.ts"
+    "setup-vault": "node --env-file-if-exists=../.env --import tsx scripts/setup-vault.ts",
+    "register-tee": "node --env-file-if-exists=../.env --import tsx scripts/register-tee.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.11.0",
     "@glass-box/shared": "workspace:*",
+    "@phala/dstack-sdk": "0.6.0",
     "@solana/kit": "8.4.0",
     "@x402/core": "2.31.0",
     "@x402/fetch": "2.31.0",

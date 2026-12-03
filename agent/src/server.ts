@@ -9,8 +9,11 @@ import type { VaultBackend } from "./vault.js";
  *   GET /api/vault                 -> current vault view
  *   GET /api/bundles/:vault        -> [{nonce, status, ...summary}]
  *   GET /api/bundles/:vault/:nonce -> full bundle
+ *   GET /api/attestation           -> the agent's key and, inside a TEE, its TDX quote
+ *   GET /api/registration          -> (TEE only) a register_agent_quote tx the agent has co-signed,
+ *                                     for the vault owner to check, sign and send
  */
-export function startServer(dataDir: string, port: number, vault: VaultBackend) {
+export function startServer(dataDir: string, port: number, vault: VaultBackend, identity?: unknown, registration?: () => Promise<unknown>) {
   const bundles = (v: string) => join(dataDir, "bundles", v);
   const safe = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
   const send = (res: any, code: number, body: unknown) => {
@@ -22,6 +25,8 @@ export function startServer(dataDir: string, port: number, vault: VaultBackend) 
     try {
       if (parts[0] !== "api") return send(res, 404, { error: "not found" });
       if (parts[1] === "vault") return send(res, 200, await vault.view());
+      if (parts[1] === "attestation") return send(res, 200, identity ?? { kind: "unknown" });
+      if (parts[1] === "registration") return registration ? send(res, 200, await registration()) : send(res, 404, { error: "not a TEE agent on chain" });
       if (parts[1] === "bundles" && parts[2] && safe(parts[2])) {
         const dir = bundles(parts[2]);
         if (!existsSync(dir)) return send(res, 200, []);

@@ -22,8 +22,25 @@ export interface AgentIdentity {
     quoteHex: string;
     quoteHash: string; // sha256 of the raw quote bytes
     reportData: string; // hex, 64 bytes
-    measurement: string; // hex, 48 bytes (MR_TD)
+    measurement: string; // hex, 48 bytes: RTMR3, which dstack extends with the app's compose hash
+    mrtd?: string; // hex, 48 bytes: the base image measurement
+    eventLog?: string; // dstack event log, lets a verifier replay RTMR3
   };
+  /** dstack app identity, as reported by the guest agent. */
+  app?: { appId?: string; composeHash?: string; instanceId?: string };
+}
+
+/**
+ * Fields of a TDX v4 quote: a 48-byte header, then the 584-byte TD report body.
+ * Body offsets (Intel TDX DCAP): MRTD 136, RTMR0..3 at 328/376/424/472, REPORTDATA 520.
+ */
+export function parseTdxQuote(quote: Uint8Array) {
+  const at = (off: number, len: number) => Buffer.from(quote.slice(48 + off, 48 + off + len)).toString("hex");
+  if (quote.length < 48 + 584) throw new Error(`TDX quote too short (${quote.length} bytes)`);
+  const version = quote[0] | (quote[1] << 8);
+  // v5 quotes insert a 6-byte body descriptor, which would shift every offset below.
+  if (version !== 4) throw new Error(`unsupported quote version ${version} (expected 4)`);
+  return { version, mrtd: at(136, 48), rtmr0: at(328, 48), rtmr1: at(376, 48), rtmr2: at(424, 48), rtmr3: at(472, 48), reportData: at(520, 64) };
 }
 
 /** report_data = sha256("glass-box/agent-key/v1:" + pubkey) right-padded to 64 bytes. */
@@ -52,25 +69,42 @@ export async function loadDevIdentity(path: string): Promise<AgentIdentity> {
  */
 export async function loadTdxIdentity(): Promise<AgentIdentity> {
   const mod: any = await import("@phala/dstack-sdk" as string);
-  const client = new mod.DstackClient();
-  const key = await client.getKey("glass-box/agent", "solana-ed25519");
+  // DstackClientV0 speaks the guest API that every Phala TDX node serves: 0.5.x only has v0,
+  // and 0.6 keeps v0 frozen alongside v1. (In SDK 0.6 the `DstackClient` alias is the v1
+  // client, which has no getQuote and returns a msgpack attestation instead.)
+  const client = new mod.DstackClientV0();
+  const key = await client.getKey("glass-box/agent", "solana");
+  // Same derivation as the SDK's own Solana helper: Keypair.fromSeed(key).
   const seed: Uint8Array = (key.key as Uint8Array).slice(0, 32);
   const signer = await createKeyPairSignerFromPrivateKeyBytes(seed, false);
   const reportData = reportDataFor(signer.address);
   const q = await client.getQuote(reportData);
   const quoteHex: string = q.quote.replace(/^0x/, "");
   const quote = hexToBytes(quoteHex);
-  // TDX quote v4: 48-byte header, then the TD report body; MR_TD sits at body offset 136.
-  const measurement = Buffer.from(quote.slice(48 + 136, 48 + 136 + 48)).toString("hex");
+  const body = parseTdxQuote(quote);
+  if (body.reportData !== Buffer.from(reportData).toString("hex")) {
+    throw new Error("TDX quote does not carry this agent key in report_data");
+  }
+  let app: AgentIdentity["app"];
+  try {
+    const info = await client.info();
+    app = { appId: info.app_id, composeHash: info.compose_hash ?? info.tcb_info?.compose_hash, instanceId: info.instance_id };  } catch {
+    /* info() is optional context for verifiers */
+  }
   return {
     kind: "tdx",
     signer,
+    app,
     attestation: {
       teeType: 5,
       quoteHex,
       quoteHash: sha256Hex(quote),
-      reportData: Buffer.from(reportData).toString("hex"),
-      measurement,
+      reportData: body.reportData,
+      // dstack extends the app's compose hash into RTMR3, so RTMR3 identifies our code;
+      // MR_TD only identifies Phala's base OS image.
+      measurement: body.rtmr3,
+      mrtd: body.mrtd,
+      eventLog: q.event_log,
     },
   };
 }
