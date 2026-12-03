@@ -43,3 +43,14 @@ jobs:
       - name: Digest
         run: |
           echo "image: $IMAGE@${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Can it be pulled anonymously (as Phala will)?
+        continue-on-error: true
+        run: |
+          docker logout ghcr.io
+          docker image rm -f "$IMAGE@${{ steps.build.outputs.digest }}" >/dev/null 2>&1 || true
+          if docker pull "$IMAGE@${{ steps.build.outputs.digest }}" >/dev/null 2>&1; then
+            echo "anonymous pull: OK (package is public)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "anonymous pull: DENIED (package is private)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
