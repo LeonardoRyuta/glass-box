@@ -1,0 +1,26 @@
+# Glass Box agent on Phala Cloud (Intel TDX via dstack).
+# The image is pinned by digest, so the compose hash that dstack measures into RTMR3
+# identifies exactly this code. Secrets (ANTHROPIC_API_KEY, COINGECKO_API_KEY) are passed as
+# Phala encrypted env vars at deploy time; they are not part of this file or the image.
+services:
+  agent:
+    image: ghcr.io/leonardoryuta/glass-box-agent@sha256:139cfb7468400a827ae435d54fb93a54a23f700e6f819edb5148be54e710fde0
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - agent-data:/data
+    environment:
+      GLASS_BOX_TEE: dstack
+      CLUSTER: devnet
+      RPC_URL: https://api.devnet.solana.com
+      PROGRAM_ID: 61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8
+      VAULT: 3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22
+      CLAUDE_MODEL: claude-opus-5-5
+      ATTESTATION_DAYS: "14"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      COINGECKO_API_KEY: ${COINGECKO_API_KEY}
+
+volumes:
+  agent-data:

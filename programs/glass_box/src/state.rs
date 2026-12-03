@@ -75,6 +75,13 @@ pub struct Vault {
 }
 
 impl Vault {
+    /// Receipts written so far. Every submit_receipt increments exactly one counter, so this is
+    /// the vault's receipt sequence. Registering a new agent continues from here: receipt accounts
+    /// are addressed by (vault, nonce), so restarting the count would collide with existing receipts.
+    pub fn receipts_recorded(&self) -> u64 {
+        self.executed + self.blocked + self.holds
+    }
+
     pub fn balance_of(&self, mint: &Pubkey) -> u64 {
         self.holdings.iter().find(|h| h.mint == *mint && h.amount > 0).map(|h| h.amount).unwrap_or(0)
     }

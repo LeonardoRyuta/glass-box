@@ -94,7 +94,7 @@ pub mod glass_box {
             verifier: Pubkey::default(),
             expires_at: 0,
         };
-        v.nonce = 0;
+        v.nonce = v.receipts_recorded();
         emit!(AgentRegistered { vault: v.key(), agent: v.agent, mode: 0, measurement: [0; 48] });
         Ok(())
     }
@@ -119,7 +119,7 @@ pub mod glass_box {
             verifier: Pubkey::default(),
             expires_at,
         };
-        v.nonce = 0;
+        v.nonce = v.receipts_recorded();
         emit!(AgentRegistered { vault: v.key(), agent: v.agent, mode: 1, measurement });
         Ok(())
     }
@@ -150,7 +150,7 @@ pub mod glass_box {
             verifier,
             expires_at: rec.expires_unix,
         };
-        v.nonce = 0;
+        v.nonce = v.receipts_recorded();
         emit!(AgentRegistered { vault: v.key(), agent: v.agent, mode: 2, measurement });
         Ok(())
     }
