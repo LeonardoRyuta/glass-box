@@ -66,12 +66,9 @@ importers:
 
   web:
     dependencies:
-      '@fontsource/b612':
-        specifier: 5.3.0
-        version: 5.3.0
-      '@fontsource/b612-mono':
-        specifier: 5.3.0
-        version: 5.3.0
+      '@fontsource-variable/source-serif-4':
+        specifier: 5.3.1
+        version: 5.3.1
       '@glass-box/shared':
         specifier: workspace:*
         version: link:../packages/shared
@@ -272,11 +269,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/b612-mono@5.3.0':
-    resolution: {integrity: sha512-G0Ihm+ekqqP5PZJ1zrx6GbeS2q4GDmYnM01zrNrPARRg64GoG0D2pTf+FsbDWvbg/9tVWFRmFIz8xYLjgFrUpg==}
-
-  '@fontsource/b612@5.3.0':
-    resolution: {integrity: sha512-2AQPrSFDI9K00w/lPlgfcqve+ZPdRSCttvVUxcmv+UrnwwaKLMym+/uXmM7+dgPCVBIV9omoXUabFoyBFpc1Vg==}
+  '@fontsource-variable/source-serif-4@5.3.1':
+    resolution: {integrity: sha512-4Rtay22SC4lMvw11r/+9kxANB6P3M0X8s1NudBC2v0J1KU2y3DcMoNcT3lBoZ/CqLirzf+StlO6UlJilyrvaUg==}
 
   '@noble/curves@1.9.7':
     resolution: {integrity: sha512-gbKGcRUYIjA3/zCCNaWDciTMFI0dCkvou3TL8Zmy5Nc7sJ47a0jtOeZoTaMxkuqRo9cRhjOdZJXegxYE5FN/xw==}
@@ -1482,9 +1476,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource/b612-mono@5.3.0': {}
-
-  '@fontsource/b612@5.3.0': {}
+  '@fontsource-variable/source-serif-4@5.3.1': {}
 
   '@noble/curves@1.9.7':
     dependencies:
