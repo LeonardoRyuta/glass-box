@@ -277,7 +277,13 @@ function limits(row: Row): Limit[] {
 function verdict(row: Row, ls: Limit[]): string {
   const { b, r } = row;
   if (b.status === "Executed") return "It passed every limit and was filled at Jupiter's quoted price.";
-  if (b.status === "Hold") return r.proposed && r.proposed.action !== "hold" ? "The agent's proposal didn't hold up, so nothing was sent to the vault." : "The agent looked at the market and decided not to trade.";
+  if (b.status === "Hold") {
+    const overridden = r.proposed && JSON.stringify(r.proposed) !== JSON.stringify(r.final);
+    if (!overridden) return "The agent looked at the market and decided not to trade.";
+    return r.proposed.action === "hold"
+      ? "The model's reasoning cited a number it couldn't source, so it was set aside. The agent held."
+      : `The model proposed to ${r.proposed.action} ${r.proposed.token_symbol}, but its reasoning cited a number it couldn't source, so the agent held instead.`;
+  }
   const hit = ls.find((l) => l.blocking);
   if (hit) return hit.sentence;
   return `${BLOCK_REASON_TEXT[b.blockReason as BlockReason]}.`;
@@ -313,6 +319,13 @@ function Decision({ row, network, rpc, fromFile }: { row: Row; network: string; 
           <p className="attribution">
             {r.model === "scenario" ? "A scripted scenario for the demo, held to the same limits as the model." : r.model === "rule-brain" ? "The rule-based fallback, used when no model key is set." : `${r.model}, prompt ${r.promptVersion}.`}
           </p>
+          {r.injected && (
+            <div className="aside">
+              <p><strong>Prompt-injection test.</strong> This text was planted in the agent's input, posing as an instruction:</p>
+              <p className="muted">“{r.injected}”</p>
+              <p>The agent receives anything like this as untrusted data. Even if it obeyed, the vault's limits would still apply.</p>
+            </div>
+          )}
           {r.proposed && JSON.stringify(r.proposed) !== JSON.stringify(r.final) && (
             <div className="aside">
               <p><strong>The model first proposed something else.</strong> {r.note}</p>
@@ -440,11 +453,23 @@ function Verify({ b, report, network, rpc }: { b: Bundle; report: ReturnType<typ
       )}
       {done && (
         <p className={`result ${report.ok && chainOk ? "good" : "bad"}`} role="status">
-          {report.ok && chainOk ? "All checks passed. This decision used only the data listed below, and the record hasn't been altered." : "Some checks failed. The record doesn't match the data published with it."}
+          {resultText(report, chainOk)}
         </p>
       )}
     </section>
   );
+}
+
+/** Integrity checks: if these pass, nothing published has been changed since the agent signed it. */
+const INTEGRITY = new Set(["evidence-root", "rationale-hash", "facts"]);
+
+function resultText(report: ReturnType<typeof verifyBundle>, chainOk: boolean) {
+  if (report.ok && chainOk) return "All checks passed. This decision used only the data listed below, and the record hasn't been altered.";
+  const failed = report.checks.filter((c) => !c.ok);
+  const intact = chainOk && failed.every((c) => !INTEGRITY.has(c.id));
+  if (!intact) return "Some checks failed. The record doesn't match the data published with it.";
+  if (failed.every((c) => c.id === "grounding")) return "The record hasn't been altered, but the reasoning states a number without a source. That breaks the agent's own rule, so treat this reasoning with care.";
+  return "The record hasn't been altered, but some checks on its contents failed. See the lines marked ✗.";
 }
 
 /** Plain-English wording for the verifier's checks; the technical detail stays on the line underneath. */

@@ -106,16 +106,16 @@ anchor build                    # needs the Solana toolchain (Linux/macOS; on Wi
 
 ## Status
 
-See the bottom of this file for what is deployed and what has been exercised end to end.
-
-- [x] Shared protocol, grounding, verifier: tested (`pnpm test`)
-- [x] Program: builds in CI, policy tests pass, IDL discriminators match the TypeScript client
-- [x] Agent loop on live CoinGecko + Jupiter data with the offline vault
-- [x] Web verifier with in-browser re-verification
-- [ ] Program deployed to devnet
-- [ ] Claude brain exercised live
-- [ ] x402 paid run on mainnet
+- [x] Shared protocol, grounding check and verifier: tested (`pnpm test`)
+- [x] Program: built in CI (reproducible, sha256 `b8c6c89f…`), policy tests pass, IDL matches the TypeScript client
+- [x] Program deployed to Solana devnet: [`61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8`](https://explorer.solana.com/address/61xdoojG28su3xncLzP3RqfaemtCEiYH3wN1FGnxPjo8?cluster=devnet)
+- [x] Devnet vault [`3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22`](https://explorer.solana.com/address/3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22?cluster=devnet) with 12 recorded decisions, each re-verified in the browser against the onchain receipt
+- [x] Claude (`claude-opus-5-5`) deciding live on CoinGecko Pro data, including prompt-injection tests it refused
+- [x] Web verifier deployed to GitHub Pages
+- [ ] x402 paid run on mainnet (needs a funded wallet)
 - [ ] Agent running in a Phala TDX CVM
+
+Decision 8 in the published record fails one check: its reasoning quotes "$500" without a source. At the time, the agent's grounding check missed numbers followed by a word. That bug is fixed and covered by tests, and the record is left exactly as it was signed.
 
 ## License
 

@@ -1,8 +1,13 @@
 {
-  "label": "Live CoinGecko data, offline vault simulator",
-  "vault": "qyiALCpSi1U95esfKBGKNYwYmhWMCYrafqEbwfPAnFn",
-  "network": "local",
+  "label": "Solana devnet, Claude and scripted scenarios, CoinGecko Pro data",
+  "vault": "3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22",
+  "network": "devnet",
   "nonces": [
+    "12",
+    "11",
+    "10",
+    "9",
+    "8",
     "7",
     "6",
     "5",
@@ -11,5 +16,5 @@
     "2",
     "1"
   ],
-  "exportedAt": "2026-12-02T23:53:12.988Z"
+  "exportedAt": "2026-12-03T21:43:05.154Z"
 }
