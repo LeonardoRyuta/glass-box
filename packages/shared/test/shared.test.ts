@@ -128,3 +128,19 @@ test("sells into the base mint skip token risk checks", () => {
 test("hold never blocks", () => {
   assert.equal(checkPolicy(policy, sample({ action: Action.Hold }), { ...counters, paused: true }, 0n), BlockReason.None);
 });
+
+test("x402 check: claimed payments need a settlement tx and must add up", async () => {
+  const { verifyBundle } = await import("../src/verify.js");
+  const { readFileSync, existsSync } = await import("node:fs");
+  const p = new URL("../../../web/public/demo/3VBT6TKtN3EXkxG9WZQqU1PaUWDz14Ubd43xFysAhv22/13.json", import.meta.url);
+  assert.ok(existsSync(p), "published x402 bundle is missing");
+  const b = JSON.parse(readFileSync(p, "utf8"));
+  const ok = verifyBundle(b).checks.find((c) => c.id === "x402")!;
+  if (!ok.ok) throw new Error(`expected x402 ok: ${ok.detail}`);
+  const t1 = structuredClone(b);
+  t1.evidence.find((e: any) => e.payment).payment.txSignature = undefined;
+  if (verifyBundle(t1).checks.find((c) => c.id === "x402")!.ok) throw new Error("missing settlement tx must fail");
+  const t2 = structuredClone(b);
+  t2.x402PaidAtomic = "999999";
+  if (verifyBundle(t2).checks.find((c) => c.id === "x402")!.ok) throw new Error("wrong total must fail");
+});

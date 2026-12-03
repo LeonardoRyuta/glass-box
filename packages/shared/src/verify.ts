@@ -13,6 +13,8 @@ export interface BundleLike {
   payloadHex: string;
   rationaleJson: string;
   evidence: Evidence[];
+  /** Total the agent says it paid over x402, in atomic USDC (optional for older bundles). */
+  x402PaidAtomic?: string;
 }
 
 export interface Check {
@@ -114,11 +116,21 @@ export function verifyBundle(b: BundleLike): VerifyReport {
     add("deviation", "Venue vs CoinGecko deviation", true, `${deviationBps(payload.quoteOut, payload.cgExpectedOut)} bps`);
   }
 
-  // 7. Paid data is labelled.
-  const paid = b.evidence.filter((e) => e.mode === "x402");
-  if (paid.length) {
-    const withTx = paid.filter((e) => e.payment?.txSignature).length;
-    add("x402", "x402-paid responses carry a settlement", withTx === paid.length, `${paid.length} paid calls, ${withTx} with settlement tx`);
+  // 7. Every payment the record claims is backed by a settlement transaction, and the total matches.
+  // An x402 request the server answered without settling a charge is allowed; it is reported, not counted.
+  const viaX402 = b.evidence.filter((e) => e.mode === "x402");
+  if (viaX402.length) {
+    const claimed = b.evidence.filter((e) => e.payment);
+    const settled = claimed.filter((e) => e.payment?.txSignature);
+    const total = claimed.reduce((s, e) => s + BigInt(e.payment!.amount), 0n);
+    const totalOk = b.x402PaidAtomic === undefined || BigInt(b.x402PaidAtomic) === total;
+    const free = viaX402.length - claimed.length;
+    add(
+      "x402",
+      "x402 payments are backed by settlement transactions",
+      settled.length === claimed.length && totalOk,
+      `${claimed.length} payments, ${settled.length} with a settlement tx, total ${total} atomic USDC${free ? `; ${free} x402 response${free > 1 ? "s" : ""} served without a charge` : ""}`,
+    );
   }
 
   return { ok: checks.every((c) => c.ok), checks, payload, rationale };
