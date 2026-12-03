@@ -26,10 +26,11 @@ const { values: a } = parseArgs({
 });
 
 const env = process.env;
-const DATA = resolve(env.GLASS_BOX_DATA ?? "data");
-const WATCHLIST = (env.WATCHLIST ?? `${MINTS.JUP},DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263,EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`)
+const DATA = resolve(env.GLASS_BOX_DATA || "data");
+const WATCHLIST = (env.WATCHLIST || `${MINTS.JUP},DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263,EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`)
   .split(",").map((s) => s.trim()).filter(Boolean);
-const MANDATE = env.MANDATE ?? "Grow a small USDC paper vault by taking only well-supported momentum trades in liquid Solana tokens. Capital preservation first.";
+if (WATCHLIST.length === 0) console.warn("! WATCHLIST is empty: the agent has no tokens to consider.");
+const MANDATE = env.MANDATE || "Grow a small USDC paper vault by taking only well-supported momentum trades in liquid Solana tokens. Capital preservation first.";
 
 function loadSecret(v: string): Uint8Array {
   const s = v.trim();
@@ -53,8 +54,8 @@ async function main() {
       fund: [{ mint: MINTS.USDC, amount: 250_000_000n }],
     });
   } else {
-    network = env.CLUSTER ?? "devnet";
-    const chain = new GlassBoxChain(env.RPC_URL ?? "https://api.devnet.solana.com", env.PROGRAM_ID);
+    network = env.CLUSTER || "devnet";
+    const chain = new GlassBoxChain(env.RPC_URL || "https://api.devnet.solana.com", env.PROGRAM_ID || undefined);
     vault = new ChainVault(chain, env.VAULT, id.signer);
   }
 
@@ -62,7 +63,7 @@ async function main() {
   if (a.scenario) {
     brain = new ScenarioBrain(a.scenario);
   } else if (!a["rule-brain"] && (env.ANTHROPIC_API_KEY || env.GLASS_BOX_BRAIN === "claude")) {
-    brain = new ClaudeBrain(env.CLAUDE_MODEL ?? "claude-opus-5-5");
+    brain = new ClaudeBrain(env.CLAUDE_MODEL || "claude-opus-5-5");
   } else {
     brain = new RuleBrain();
   }
@@ -70,11 +71,11 @@ async function main() {
   const x402 = env.X402_SECRET
     ? await createX402Payer({
         secretKey: loadSecret(env.X402_SECRET),
-        rpcUrl: env.SOLANA_MAINNET_RPC ?? "https://api.mainnet-beta.solana.com",
-        budgetAtomic: BigInt(Math.round(Number(env.X402_BUDGET_USDC ?? "0.25") * 1e6)),
+        rpcUrl: env.SOLANA_MAINNET_RPC || "https://api.mainnet-beta.solana.com",
+        budgetAtomic: BigInt(Math.round(Number(env.X402_BUDGET_USDC || "0.25") * 1e6)),
       })
     : undefined;
-  if (x402) console.log(`x402 payer ${x402.address}, budget ${env.X402_BUDGET_USDC ?? "0.25"} USDC`);
+  if (x402) console.log(`x402 payer ${x402.address}, budget ${env.X402_BUDGET_USDC || "0.25"} USDC`);
 
   const cgOpts = { apiKey: env.COINGECKO_API_KEY, x402, preferX402: !!x402 };
   console.log(`vault ${(await vault.view()).address} (${vault.kind}), brain ${brain.model ?? "claude"}, data: ${x402 ? "CoinGecko via x402" : cgOpts.apiKey ? "CoinGecko Pro API" : "CoinGecko/GeckoTerminal public API"}`);

@@ -49,7 +49,10 @@ export function matchesValue(written: string, fact: Fact): boolean {
   return Math.abs(w - v) <= tol + 1e-12;
 }
 
-const NUM = /(?<![\w.])-?\$?\d[\d,]*(?:\.\d+)?\s?(?:%|[kKmMbB](?![a-zA-Z]))?/g;
+// The optional space belongs to the unit group: "5 %" and "3 M" are units, but the space in "500 now"
+// must not be swallowed, or the following word looks attached and the number is skipped.
+// A number hyphenated onto a word ("top-10", "Layer-2") is part of a name, not a figure.
+const NUM = /(?<![\w.])(?<![A-Za-z]-)-?\$?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|[kKmMbB](?![a-zA-Z])))?/g;
 
 export function checkGrounding(thesis: string, claims: Claim[], facts: Fact[]): GroundingResult {
   const byId = new Map(facts.map((f) => [f.id, f]));
@@ -89,9 +92,15 @@ export function checkGrounding(thesis: string, claims: Claim[], facts: Fact[]): 
       problems.push(`number "${raw}" in thesis has no [fN] citation`);
       continue;
     }
+    // "BTC is down 9.6%" states a negative figure in words. Accept the magnitude of a negative fact
+    // only when an unsigned number directly follows a word that says the value fell.
+    const fallWord = /\b(down|fell|fallen|falls?|dropped|drops?|lost|loses|declined|declines|slid|slipped|off)\s+((by|about|roughly|around|nearly|almost|approximately|some)\s+){0,2}$/i.test(scrubbed.slice(Math.max(0, m.index - 32), m.index));
+    const unsigned = !raw.startsWith("-");
     const ok = near.some((c) => {
       const f = byId.get(c.id);
-      return f ? matchesValue(raw, f) : false;
+      if (!f) return false;
+      if (matchesValue(raw, f)) return true;
+      return fallWord && unsigned && typeof f.value === "number" && f.value < 0 && matchesValue(raw, { ...f, value: -f.value });
     });
     if (!ok) problems.push(`number "${raw}" does not match its cited fact (${near.map((c) => c.id).join(", ")})`);
   }

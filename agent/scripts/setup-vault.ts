@@ -13,8 +13,8 @@ import { loadIdentity } from "../src/signer.js";
 
 const { values: a } = parseArgs({ options: { id: { type: "string", default: "1" }, fund: { type: "string", default: "250" } } });
 const env = process.env;
-const chain = new GlassBoxChain(env.RPC_URL ?? "https://api.devnet.solana.com", env.PROGRAM_ID);
-const owner = await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(env.OWNER_KEYPAIR ?? "../keys/deployer.json", "utf8"))));
+const chain = new GlassBoxChain(env.RPC_URL || "https://api.devnet.solana.com", env.PROGRAM_ID || undefined);
+const owner = await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(env.OWNER_KEYPAIR || "../keys/deployer.json", "utf8"))));
 const id = await loadIdentity();
 const vaultId = BigInt(a.id!);
 

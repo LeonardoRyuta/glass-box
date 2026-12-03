@@ -122,7 +122,11 @@ export async function runTick(o: TickOptions): Promise<Bundle> {
   const grounding: GroundingResult = checkGrounding(decision.thesis, decision.claims, sheet.facts);
   let note = "";
   if (!grounding.ok) {
-    note = `Grounding check failed; original ${decision.action} ${decision.token_symbol} $${decision.size_usd} converted to HOLD.`;
+    // No numbers here: this text becomes the final thesis, which is itself grounding-checked.
+    // The original amount stays on record in the rationale's `proposed` field.
+    note = decision.action === "hold"
+      ? "The grounding check failed, so the model's reasoning was set aside. It had proposed holding anyway, and the agent held."
+      : `The grounding check failed, so the proposed ${decision.action} of ${decision.token_symbol} was converted to a hold.`;
     say(`  grounding FAILED: ${grounding.problems.join("; ")}`);
     decision = holdDecision(note);
   }

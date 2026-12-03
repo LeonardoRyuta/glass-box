@@ -14,7 +14,7 @@ export interface Quote {
   ev: Evidence;
 }
 
-const BASE = process.env.JUPITER_QUOTE_URL ?? "https://lite-api.jup.ag/swap/v1/quote";
+const BASE = process.env.JUPITER_QUOTE_URL || "https://lite-api.jup.ag/swap/v1/quote";
 
 export async function jupiterQuote(
   log: EvidenceLog,

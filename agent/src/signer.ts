@@ -77,5 +77,5 @@ export async function loadTdxIdentity(): Promise<AgentIdentity> {
 
 export async function loadIdentity(): Promise<AgentIdentity> {
   if (process.env.GLASS_BOX_TEE === "dstack") return loadTdxIdentity();
-  return loadDevIdentity(process.env.AGENT_KEYPAIR ?? "../keys/agent.json");
+  return loadDevIdentity(process.env.AGENT_KEYPAIR || "../keys/agent.json");
 }

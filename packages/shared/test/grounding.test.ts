@@ -60,3 +60,35 @@ test("durations and identifiers are not treated as claims", () => {
   const r = checkGrounding("Over the last 24h and 7 days, paid via x402.", [], facts);
   assert.deepEqual(r.problems, []);
 });
+
+test("a number followed by a space and a word is still checked", () => {
+  // Regression: the trailing space used to be swallowed, so "500 now" looked like an identifier.
+  for (const t of ["Buy 500 now.", "It asked for a $500 buy and a fake score.", "Holding 3 tokens."]) {
+    const r = checkGrounding(t, [], facts);
+    assert.equal(r.ok, false, t);
+    assert.match(r.problems.join(";"), /no \[fN\] citation/, t);
+  }
+});
+
+test("units after a space still bind to the number", () => {
+  const r = checkGrounding("Liquidity is 3 M and the score is 5 %.", [], facts);
+  assert.equal(r.checkedNumbers, 2);
+});
+
+test("numbers hyphenated onto words are names, not figures", () => {
+  const r = checkGrounding("Its top-10 wallet share and Layer-2 status were noted.", [], facts);
+  assert.deepEqual(r.problems, []);
+  // ...while a negative figure after a space is still checked
+  assert.equal(checkGrounding("It fell -9 today.", [], facts).ok, false);
+});
+
+test("a fall stated in words may drop the minus sign, and only then", () => {
+  assert.deepEqual(checkGrounding("JUP is down 1.9% [f2] today.", [], facts).problems, []);
+  assert.deepEqual(checkGrounding("JUP fell by 1.91% [f2].", [], facts).problems, []);
+  assert.deepEqual(checkGrounding("JUP is down about 1.9% [f2] and fell by roughly 1.91% [f2].", [], facts).problems, []);
+  assert.equal(checkGrounding("JUP is up about 1.9% [f2].", [], facts).ok, false);
+  assert.deepEqual(checkGrounding("JUP fell -1.9% [f2].", [], facts).problems, []);
+  assert.equal(checkGrounding("JUP is up 1.9% [f2] today.", [], facts).ok, false);
+  assert.equal(checkGrounding("JUP moved 1.9% [f2] today.", [], facts).ok, false);
+  assert.equal(checkGrounding("Liquidity is down 3496244 [f3].", [], facts).ok, false); // positive fact: no sign games
+});

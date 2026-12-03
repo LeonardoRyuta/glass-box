@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, mkdirSync, writeFileSync, rmSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const DATA = resolve(process.env.GLASS_BOX_DATA ?? "data");
+const DATA = resolve(process.env.GLASS_BOX_DATA || "data");
 const OUT = resolve("../web/public/demo");
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
