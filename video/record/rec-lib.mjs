@@ -1,9 +1,10 @@
 import puppeteer from "puppeteer-core";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-export const FFMPEG = new URL("../node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe", import.meta.url).pathname.replace(/^/([A-Z]:)/, "$1");
-export const CLIPS = new URL("../public/clips", import.meta.url).pathname.replace(/^/([A-Z]:)/, "$1");
+export const FFMPEG = fileURLToPath(new URL("../node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe", import.meta.url));
+export const CLIPS = fileURLToPath(new URL("../public/clips", import.meta.url));
 export const SITE = "https://leonardoryuta.github.io/glass-box/";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

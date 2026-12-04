@@ -1,10 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { open, record, sleep, moveTo, scrollBy, scrollToEl } from "./rec-lib.mjs";
 
 const SITE = process.env.SITE || "http://localhost:5181/glass-box/";
 const only = process.argv.slice(2);
 const want = (n) => !only.length || only.includes(n);
 // An edited copy of decision 5 (one digit changed in evidence e3), made with the snippet in SCRIPT.md.
-const TAMPERED = process.env.TAMPERED || new URL("./decision-5-edited.json", import.meta.url).pathname.replace(/^/([A-Z]:)/, "$1");
+const TAMPERED = process.env.TAMPERED || fileURLToPath(new URL("./decision-5-edited.json", import.meta.url));
 const TX14 = "FNnoN5ATzBAXeKEGgiZ6WGopHsLfmfKcQtHWcAKemDpKqFDCetr1zKq1t9fJuyd2AgAh73St48Td3naWN2CL7F4";
 const PHALA_REPORT = "https://proof.t16z.com/reports/c2a535b7bde303f95dc46dd76bef0a70c52b73cb27fed5a20762583b8b3289b8";
 
