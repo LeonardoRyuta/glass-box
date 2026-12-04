@@ -185,7 +185,7 @@ function Ledger({ rows, selected, onSelect, atts }: { rows: Row[]; selected?: st
                 {atts[r.p.agent] && <span className="tee-tag" title="Signed by a key generated inside an Intel TDX enclave">Signed in TEE</span>}
               </td>
               <td><Outcome s={r.b.status} /></td>
-              <td className="c-why">{shortWhy(r)}</td>
+              <td className="c-why"><span title={shortWhy(r)}>{shortWhy(r)}</span></td>
             </tr>
           );
         })}

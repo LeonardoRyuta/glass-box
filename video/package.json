@@ -1,0 +1,21 @@
+{
+  "name": "glass-box-video",
+  "private": true,
+  "description": "Demo video for Glass Box, built with Remotion from real screen recordings",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Demo out/glass-box-demo.mp4 --codec h264 --crf 18"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.2",
+    "typescript": "5.9.3"
+  }
+}

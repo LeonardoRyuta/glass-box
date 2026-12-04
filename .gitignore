@@ -12,3 +12,7 @@ agent/data/
 .DS_Store
 *.log
 .claude/settings.local.json
+
+# demo video build outputs and recordings
+video/out/
+video/public/clips/
