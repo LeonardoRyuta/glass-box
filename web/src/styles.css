@@ -210,3 +210,6 @@ code { font: 0.86em var(--mono); background: var(--tint); padding: 1px 5px; bord
 /* Ledger stays scannable: the full reasoning lives in the decision below. */
 .ledger .c-why > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 52ch; }
 .tee-tag { display: table; margin: 5px 0 0; }
+
+/* In-page links (footnotes, sources) glide instead of jumping, unless the reader prefers reduced motion. */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
